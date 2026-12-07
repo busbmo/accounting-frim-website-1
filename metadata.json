@@ -1,0 +1,6 @@
+{
+  "name": "Ledgerline Accounting",
+  "description": "Stress-free tax preparation, monthly bookkeeping, and business advisory for small businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

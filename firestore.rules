@@ -1,0 +1,137 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwner() {
+      return isVerifiedUser() && request.auth.token.email == 'busbank0lemichae1@gmail.com';
+    }
+
+    function isOwner() {
+      return isBootstrappedOwner() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'owner'
+      );
+    }
+
+    function isStaff() {
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'staff';
+    }
+
+    function isAuthorizedStaff() {
+      return isOwner() || isStaff();
+    }
+
+    function isValidConsultation(data) {
+      return data.keys().hasAll([
+        'name',
+        'email',
+        'phone',
+        'service',
+        'businessType',
+        'day',
+        'time',
+        'source',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'name',
+        'email',
+        'phone',
+        'service',
+        'businessType',
+        'day',
+        'time',
+        'source',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+      data.email is string && data.email.size() >= 1 && data.email.size() <= 200 &&
+      data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 40 &&
+      data['service'] is string && data['service'].size() >= 1 && data['service'].size() <= 100 &&
+      data.businessType is string && data.businessType.size() >= 1 && data.businessType.size() <= 200 &&
+      data.day is string && data.day.size() >= 1 && data.day.size() <= 50 &&
+      data.time is string && data.time.size() >= 1 && data.time.size() <= 50 &&
+      (data.source == 'chatbot' || data.source == 'contact-form') &&
+      (data.status == 'new' || data.status == 'contacted') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+      data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+      (data.role == 'owner' || data.role == 'staff') &&
+      data.createdAt is timestamp;
+    }
+
+    // Stored client consultation inquiries:
+    // - Public visitors may create new consultation submissions (strictly validated; initial status must be 'new'; server timestamps required)
+    // - Authorized staff & owners may read, list, and update status
+    // - Only verified owners may delete client records
+    match /consultations/{consultationId} {
+      allow get: if isValidId(consultationId) && isAuthorizedStaff();
+      allow list: if isAuthorizedStaff();
+      allow create: if isValidId(consultationId) &&
+        isValidConsultation(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(consultationId) &&
+        isAuthorizedStaff() &&
+        isValidConsultation(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(consultationId) && isOwner();
+    }
+
+    // Staff & Owner RBAC directory (managed strictly by owners)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner() || (isVerifiedUser() && request.auth.uid == adminId));
+      allow list: if isOwner();
+      allow create: if isValidId(adminId) &&
+        isOwner() &&
+        isValidAdminUser(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) &&
+        isOwner() &&
+        isValidAdminUser(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(adminId) && isOwner();
+    }
+  }
+}

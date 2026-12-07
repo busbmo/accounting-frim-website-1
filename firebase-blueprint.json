@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Consultation": {
+      "title": "Consultation",
+      "description": "Consultation intake details submitted by a prospective client through the chat assistant or contact form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Prospective client first or full name."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Prospective client email address or 'Not specified'."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Prospective client phone number or 'Not specified'."
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Requested accounting service category."
+        },
+        "businessType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Selected client type or custom 'Other — ...' description."
+        },
+        "day": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Preferred consultation day."
+        },
+        "time": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50,
+          "description": "Preferred consultation time of day."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["chatbot", "contact-form"],
+          "minLength": 7,
+          "maxLength": 12,
+          "description": "Origin channel where the consultation details were written."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "contacted"],
+          "minLength": 3,
+          "maxLength": 9,
+          "description": "Administrative review status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated last update timestamp."
+        }
+      },
+      "required": [
+        "name",
+        "email",
+        "phone",
+        "service",
+        "businessType",
+        "day",
+        "time",
+        "source",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized firm staff or owner record used for role-based permissions.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200,
+          "description": "Verified staff member email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "staff"],
+          "minLength": 5,
+          "maxLength": 5,
+          "description": "Role permission level: owner can export/delete records and manage roles; staff can review and update status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-validated creation timestamp."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/consultations/{consultationId}": {
+      "schema": {
+        "$ref": "#/entities/Consultation"
+      },
+      "description": "Private client consultation submissions readable by authorized staff/owners and deletable only by owners."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Staff and owner role permission records keyed by Firebase Auth UID."
+    }
+  }
+}
